@@ -111,6 +111,7 @@ const ProductDetailsPage = (props) => {
   const missingCustomProductOption = customProductOptions.find((group, index) => !customOptionSelections[index]);
   const customOptionsPrice = selectedProductOptionSelections.reduce((sum, option) => sum + option.price, 0);
   const displayPrice = (selectedPrintOption ? Number(selectedPrintOption.price) : price) + customOptionsPrice;
+  const hasSelectedPriceOption = Boolean(selectedPrintOption || selectedProductOptionSelections.length || (variant && Number(variant.price) !== Number(product.price)));
   const sizeOptions = variant?.sizes?.length ? variant.sizes : (!variant ? product.sizes || [] : []);
   const availableSizeOptions = sizeOptions.filter((item) => Number(item.quantity) > 0);
   const selectedSize = sizeOptions.find((item) => item.size === size);
@@ -280,7 +281,7 @@ const ProductDetailsPage = (props) => {
         <section className="product-purchase-info">
           <h1>{product.name}</h1>{productOutOfStock && <p className="product-stock">Out of stock</p>}
           {product.dealEnabled && product.dealLabel?.trim() && <div className="product-deal-badge">{product.dealLabel}</div>}
-          <div className="product-current-price">{showPriceRange ? <span className="product-price-range">Rs. {priceRangeMin.toLocaleString("en-PK")} – Rs. {priceRangeMax.toLocaleString("en-PK")}</span> : <Price value={displayPrice} fontSize="1.75rem" />}{!showPriceRange && !selectedPrintOption && discountPercent > 0 && <div className="product-price-meta"><del>Rs. {basePrice.toLocaleString("en-PK")}</del><span>{discountPercent}% off</span></div>}</div>
+          <div className="product-current-price">{showPriceRange ? <><span className="product-price-range">Rs. {priceRangeMin.toLocaleString("en-PK")} – Rs. {priceRangeMax.toLocaleString("en-PK")}</span>{hasSelectedPriceOption && <span className="product-selected-price">Price with selected options: <strong>Rs. {displayPrice.toLocaleString("en-PK")}</strong></span>}</> : <Price value={displayPrice} fontSize="1.75rem" />}{!showPriceRange && !selectedPrintOption && discountPercent > 0 && <div className="product-price-meta"><del>Rs. {basePrice.toLocaleString("en-PK")}</del><span>{discountPercent}% off</span></div>}</div>
           {minOrderQuantity > 1 && <p className="product-minimum-order">Minimum order quantity: <strong>{minOrderQuantity} units</strong></p>}
           {colors.length > 0 && <fieldset className="product-option-group"><legend>Color: {variant?.colorName}</legend><div className="product-color-options">{colors.map((color, index) => <button type="button" key={color._id || index} className={index === colorIndex ? "selected" : ""} aria-label={color.colorName} aria-pressed={index === colorIndex} onClick={() => { setColorIndex(index); setImageIndex(0); setSize(""); setZoomOpen(false); setSelectionError(""); }}><span style={{ backgroundColor: color.colorCode }} />{color.colorName}</button>)}</div></fieldset>}
           <div className="product-option-selectors">
