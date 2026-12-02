@@ -6,6 +6,8 @@
 .store-product-card .price, .store-product-card > div:not(.store-product-card-image) { font-size: .92rem; font-weight: 750; margin: 0; }
 .store-product-card-pricing { display: flex; flex-wrap: wrap; align-items: baseline; gap: .1rem .5rem; }
 .store-product-card-pricing > div:first-child { font-size: .92rem; font-weight: 750; margin: 0 !important; }
+.store-product-card-price-range { color: #172434; font-size: .9rem; font-weight: 750; line-height: 1.3; overflow-wrap: anywhere; }
+.store-product-card-range-discount { color: #16834a; font-size: .72rem; font-weight: 650; }
 .store-product-card-discount { align-items: baseline; display: inline-flex; flex-wrap: wrap; gap: .35rem; font-size: .72rem; }
 .store-product-card-discount del { color: #788596; font-weight: 450; }
 .store-product-card-discount span { color: #16834a; font-weight: 650; }

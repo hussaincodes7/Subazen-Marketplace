@@ -29,7 +29,7 @@ exports.searchProducts = async (req, res) => {
     const brandIds = matchingBrands.map((brand) => brand._id);
     const filter = { isActive: { $ne: false }, $or: [...regexes.flatMap((regex) => [{ name: regex }, { description: regex }, { brand: regex }, { tags: regex }, { "colors.colorName": regex }, { "sizes.size": regex }, { "colors.sizes.size": regex }, { "specifications.name": regex }, { "specifications.value": regex }]), ...(categoryIds.length ? [{ category: { $in: categoryIds } }] : []), ...(brandIds.length ? [{ brandId: { $in: brandIds } }] : [])] };
     if (Number.isFinite(numericPrice) && numericPrice > 0) filter.price = { $lte: numericPrice };
-    const products = await Product.find(filter).select("name slug price quantity offer discountEnabled dealEnabled dealLabel productPictures featuredImageIndex sizes colors specifications category brand brandId tags").populate("category", "_id name slug").populate("brandId", "_id name slug").limit(100).lean().exec();
+    const products = await Product.find(filter).select("name slug price priceRangeEnabled priceRangeMin priceRangeMax quantity offer discountEnabled dealEnabled dealLabel productPictures featuredImageIndex sizes colors specifications category brand brandId tags").populate("category", "_id name slug").populate("brandId", "_id name slug").limit(100).lean().exec();
     const scored = products.map((product) => {
       const name = product.name.toLowerCase();
       const q = query.toLowerCase();
@@ -60,7 +60,7 @@ exports.getRelatedProducts = async (req, res) => {
       _id: { $ne: product._id },
       isActive: { $ne: false },
       $or: [{ category: product.category }, ...(siblingCategoryIds.length ? [{ category: { $in: siblingCategoryIds } }] : [])]
-    }).select("name slug price quantity offer discountEnabled dealEnabled dealLabel productPictures featuredImageIndex sizes colors category brand tags")
+    }).select("name slug price priceRangeEnabled priceRangeMin priceRangeMax quantity offer discountEnabled dealEnabled dealLabel productPictures featuredImageIndex sizes colors category brand tags")
       .populate("category", "_id name")
       .limit(100)
       .lean()

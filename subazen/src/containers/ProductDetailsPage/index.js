@@ -82,6 +82,9 @@ const ProductDetailsPage = (props) => {
   const basePrice = Number(variant?.price ?? product.price ?? 0);
   const discountPercent = product.discountEnabled && Number(product.offer) > 0 && Number(product.offer) < 100 ? Number(product.offer) : 0;
   const price = discountPercent ? Math.round(basePrice * (100 - discountPercent) / 100) : basePrice;
+  const priceRangeMin = Number(product.priceRangeMin ?? product.price ?? 0);
+  const priceRangeMax = Number(product.priceRangeMax ?? product.price ?? 0);
+  const showPriceRange = product.priceRangeEnabled === true && Number.isFinite(priceRangeMin) && Number.isFinite(priceRangeMax) && priceRangeMax >= priceRangeMin;
   const categoryTrail = product.categoryPath || (product.category?.name ? [product.category] : []);
   const isCustomPrintingCategory = categoryTrail.some((item) => [item.name, item.slug].some((value) => ["printingandcustomproducts", "printingcustomproducts", "photocopyandxeroxservices", "photocopyxeroxservices"].includes(String(value || "").replace(/[^a-z0-9]/gi, "").toLowerCase())));
   const requiresCustomerDesign = product.requiresCustomerDesign === true;
@@ -130,13 +133,13 @@ const ProductDetailsPage = (props) => {
     image: [...(product.productPictures || []), ...colors.flatMap((item) => item.productPictures || [])].map(imageUrl).filter(Boolean),
     color: colors.map((item) => item.colorName),
     ...(reviewData.reviewCount > 0 ? { aggregateRating: { "@type": "AggregateRating", ratingValue: reviewData.averageRating, reviewCount: reviewData.reviewCount } } : {}),
-    offers: { "@type": "Offer", priceCurrency: "PKR", price: Number(price || 0), availability: Number(availableStock) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", url: canonical },
+    offers: showPriceRange ? { "@type": "AggregateOffer", priceCurrency: "PKR", lowPrice: priceRangeMin, highPrice: priceRangeMax, availability: Number(availableStock) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", url: canonical } : { "@type": "Offer", priceCurrency: "PKR", price: Number(price || 0), availability: Number(availableStock) > 0 ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", url: canonical },
     hasVariant: colors.map((item) => ({
       "@type": "Product",
       name: `${product.name} - ${item.colorName}`,
       color: item.colorName,
       image: (item.productPictures || []).map(imageUrl).filter(Boolean),
-      offers: { "@type": "Offer", priceCurrency: "PKR", price: Math.round(Number(item.price ?? product.price) * (discountPercent ? (100 - discountPercent) / 100 : 1)), availability: (item.sizes?.length ? item.sizes.some((sizeOption) => Number(sizeOption.quantity) > 0) : Number(item.quantity ?? product.quantity) > 0) ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", url: canonical },
+      offers: showPriceRange ? { "@type": "AggregateOffer", priceCurrency: "PKR", lowPrice: priceRangeMin, highPrice: priceRangeMax, availability: (item.sizes?.length ? item.sizes.some((sizeOption) => Number(sizeOption.quantity) > 0) : Number(item.quantity ?? product.quantity) > 0) ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", url: canonical } : { "@type": "Offer", priceCurrency: "PKR", price: Math.round(Number(item.price ?? product.price) * (discountPercent ? (100 - discountPercent) / 100 : 1)), availability: (item.sizes?.length ? item.sizes.some((sizeOption) => Number(sizeOption.quantity) > 0) : Number(item.quantity ?? product.quantity) > 0) ? "https://schema.org/InStock" : "https://schema.org/OutOfStock", url: canonical },
     })),
   }, {
     "@context": "https://schema.org",
@@ -146,7 +149,7 @@ const ProductDetailsPage = (props) => {
       ...(product.categoryPath || (product.category?.name ? [product.category] : [])).map((item, index) => ({ "@type": "ListItem", position: index + 2, name: item.name, item: `${window.location.origin}/collections/${(product.categoryPath || [product.category]).slice(0, index + 1).map((node) => node.slug).join("/")}` })),
       { "@type": "ListItem", position: (product.categoryPath || (product.category?.name ? [product.category] : [])).length + 2, name: product.name, item: canonical },
     ],
-  }] : null, [product._id, product.name, product.description, product.brand, product.brandId, product.productPictures, product.quantity, product.category, product.categoryPath, colors, price, discountPercent, availableStock, canonical, reviewData.reviewCount, reviewData.averageRating]);
+  }] : null, [product._id, product.name, product.description, product.brand, product.brandId, product.productPictures, product.quantity, product.price, product.priceRangeEnabled, product.priceRangeMin, product.priceRangeMax, showPriceRange, product.category, product.categoryPath, colors, price, discountPercent, availableStock, canonical, reviewData.reviewCount, reviewData.averageRating]);
   usePageMeta({ title: product.name ? `${product.name} | Subazen` : "Product | Subazen", description, canonical, schema, image: imageUrl(pictures[colorIndex === 0 ? (variant?.featuredImageIndex || product.featuredImageIndex || 0) : (variant?.featuredImageIndex || 0)]) || imageUrl(pictures[0]) });
 
   useEffect(() => {
@@ -277,7 +280,7 @@ const ProductDetailsPage = (props) => {
         <section className="product-purchase-info">
           <h1>{product.name}</h1>{productOutOfStock && <p className="product-stock">Out of stock</p>}
           {product.dealEnabled && product.dealLabel?.trim() && <div className="product-deal-badge">{product.dealLabel}</div>}
-          <div className="product-current-price"><Price value={displayPrice} fontSize="1.75rem" />{!selectedPrintOption && discountPercent > 0 && <div className="product-price-meta"><del>Rs. {basePrice.toLocaleString("en-PK")}</del><span>{discountPercent}% off</span></div>}</div>
+          <div className="product-current-price">{showPriceRange ? <span className="product-price-range">Rs. {priceRangeMin.toLocaleString("en-PK")} – Rs. {priceRangeMax.toLocaleString("en-PK")}</span> : <Price value={displayPrice} fontSize="1.75rem" />}{!showPriceRange && !selectedPrintOption && discountPercent > 0 && <div className="product-price-meta"><del>Rs. {basePrice.toLocaleString("en-PK")}</del><span>{discountPercent}% off</span></div>}</div>
           {minOrderQuantity > 1 && <p className="product-minimum-order">Minimum order quantity: <strong>{minOrderQuantity} units</strong></p>}
           {colors.length > 0 && <fieldset className="product-option-group"><legend>Color: {variant?.colorName}</legend><div className="product-color-options">{colors.map((color, index) => <button type="button" key={color._id || index} className={index === colorIndex ? "selected" : ""} aria-label={color.colorName} aria-pressed={index === colorIndex} onClick={() => { setColorIndex(index); setImageIndex(0); setSize(""); setZoomOpen(false); setSelectionError(""); }}><span style={{ backgroundColor: color.colorCode }} />{color.colorName}</button>)}</div></fieldset>}
           <div className="product-option-selectors">

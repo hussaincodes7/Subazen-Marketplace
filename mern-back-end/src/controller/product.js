@@ -213,6 +213,12 @@ exports.createProduct = async (req, res) => {
     } = req.body;
     const minOrderQuantity = req.body.minOrderQuantity == null || String(req.body.minOrderQuantity).trim() === '' ? 1 : Number(req.body.minOrderQuantity);
     if (!Number.isInteger(minOrderQuantity) || minOrderQuantity < 1) return res.status(400).json({ error: 'Minimum order quantity must be a whole number of at least 1.' });
+    const priceRangeEnabled = req.body.priceRangeEnabled === 'true';
+    const priceRangeMin = priceRangeEnabled ? Number(req.body.priceRangeMin) : null;
+    const priceRangeMax = priceRangeEnabled ? Number(req.body.priceRangeMax) : null;
+    const basePrice = priceRangeEnabled ? priceRangeMin : Number(price);
+    if (!Number.isFinite(basePrice) || basePrice < 0) return res.status(400).json({ error: 'Enter a valid product price.' });
+    if (priceRangeEnabled && (!Number.isFinite(priceRangeMax) || priceRangeMax < priceRangeMin)) return res.status(400).json({ error: 'Enter a valid price range with the maximum at least as high as the minimum.' });
     const files = getUploadedFiles(req);
     const productPictures = files
         .filter((file) => file.fieldname === 'productPicture')
@@ -252,9 +258,12 @@ exports.createProduct = async (req, res) => {
     const product = new Product({
         name: name,
         slug: productSlug,
-        price,
+        price: basePrice,
         quantity: baseQuantity,
         minOrderQuantity,
+        priceRangeEnabled,
+        priceRangeMin,
+        priceRangeMax,
         description,
         offer,
         discountEnabled: req.body.discountEnabled === 'true',
@@ -292,6 +301,12 @@ exports.updateProduct = async (req, res) => {
         if (!product) return res.status(404).json({ message: 'Product not found.' });
         const minOrderQuantity = req.body.minOrderQuantity == null || String(req.body.minOrderQuantity).trim() === '' ? (product.minOrderQuantity || 1) : Number(req.body.minOrderQuantity);
         if (!Number.isInteger(minOrderQuantity) || minOrderQuantity < 1) return res.status(400).json({ error: 'Minimum order quantity must be a whole number of at least 1.' });
+        const priceRangeEnabled = req.body.priceRangeEnabled === undefined ? product.priceRangeEnabled === true : req.body.priceRangeEnabled === 'true';
+        const priceRangeMin = priceRangeEnabled ? Number(req.body.priceRangeMin ?? product.priceRangeMin ?? product.price) : null;
+        const priceRangeMax = priceRangeEnabled ? Number(req.body.priceRangeMax ?? product.priceRangeMax ?? product.price) : null;
+        const basePrice = priceRangeEnabled ? priceRangeMin : Number(req.body.price ?? product.price);
+        if (!Number.isFinite(basePrice) || basePrice < 0) return res.status(400).json({ error: 'Enter a valid product price.' });
+        if (priceRangeEnabled && (!Number.isFinite(priceRangeMax) || priceRangeMax < priceRangeMin)) return res.status(400).json({ error: 'Enter a valid price range with the maximum at least as high as the minimum.' });
 
         const files = getUploadedFiles(req);
         const currentProductPictures = (product.productPictures || []).map((picture) => ({ img: picture.img }));
@@ -363,7 +378,10 @@ exports.updateProduct = async (req, res) => {
             name: req.body.name,
             quantity: baseQuantity,
             minOrderQuantity,
-            price: req.body.price,
+            price: basePrice,
+            priceRangeEnabled,
+            priceRangeMin,
+            priceRangeMax,
             description: req.body.description,
             offer,
             discountEnabled: req.body.discountEnabled === 'true',
@@ -520,7 +538,7 @@ exports.getStorefrontProducts = async (req, res) => {
         const limit = Math.min(60, Math.max(1, Number.parseInt(req.query.limit, 10) || 24));
         const [products, total] = await Promise.all([
             Product.find({ isActive: { $ne: false } })
-                .select("_id name slug price quantity offer discountEnabled dealEnabled dealLabel productPictures featuredImageIndex sizes colors category brand")
+                .select("_id name slug price priceRangeEnabled priceRangeMin priceRangeMax quantity offer discountEnabled dealEnabled dealLabel productPictures featuredImageIndex sizes colors category brand")
                 .populate("category", "_id name slug")
                 .populate("brandId", "_id name slug logo")
                 .sort({ createdAt: -1, _id: -1 })
@@ -547,7 +565,7 @@ exports.getRandomStorefrontProducts = async (req, res) => {
         const products = await Product.aggregate([
             { $match: match },
             { $sample: { size: limit } },
-            { $project: { _id: 1, name: 1, slug: 1, price: 1, quantity: 1, offer: 1, discountEnabled: 1, dealEnabled: 1, dealLabel: 1, productPictures: 1, featuredImageIndex: 1, sizes: 1, colors: 1, category: 1, brand: 1, brandId: 1 } },
+            { $project: { _id: 1, name: 1, slug: 1, price: 1, priceRangeEnabled: 1, priceRangeMin: 1, priceRangeMax: 1, quantity: 1, offer: 1, discountEnabled: 1, dealEnabled: 1, dealLabel: 1, productPictures: 1, featuredImageIndex: 1, sizes: 1, colors: 1, category: 1, brand: 1, brandId: 1 } },
         ]).exec();
         const [populated, total] = await Promise.all([
             Product.populate(products, [

@@ -20,6 +20,9 @@ quantity:{
         required: true
 },
 minOrderQuantity: { type: Number, min: 1, default: 1 },
+priceRangeEnabled: { type: Boolean, default: false },
+priceRangeMin: { type: Number, min: 0 },
+priceRangeMax: { type: Number, min: 0 },
    
 description: {
     type: String,
