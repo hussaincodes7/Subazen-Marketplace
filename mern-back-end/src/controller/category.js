@@ -45,6 +45,7 @@ function createCategories(categories){
         iconKey: category.iconKey || '',
         showOnHome: category.showOnHome === undefined ? !category.parentId : category.showOnHome,
         displayOrder: category.displayOrder || 0,
+        headerOrder: category.headerOrder || 0,
         isActive: category.isActive !== false,
         children: []
     }));
@@ -70,6 +71,8 @@ function createCategories(categories){
         }
     };
     applyInheritedTypes(rootCategories);
+
+    rootCategories.sort((a, b) => Number(a.headerOrder || 0) - Number(b.headerOrder || 0) || Number(a.displayOrder || 0) - Number(b.displayOrder || 0) || a.name.localeCompare(b.name));
 
     return rootCategories;
 }
@@ -117,6 +120,12 @@ exports.addCategory = async (req, res) => {
         if(uploadedFile(req, 'coverImage')) categoryObj.coverImage = uploadedPublicPath(req, 'coverImage');
         categoryObj.iconKey = String(req.body.iconKey || '').trim().slice(0, 40);
         categoryObj.displayOrder = Math.max(0, Number(req.body.displayOrder) || 0);
+        if (!parentId && categoryObj.type === 'product') {
+            const lastHeaderCategory = await Category.findOne({ parentId: null, type: 'product' }).sort({ headerOrder: -1 }).select('headerOrder').lean().exec();
+            categoryObj.headerOrder = req.body.headerOrder !== undefined
+                ? Math.max(0, Number(req.body.headerOrder) || 0)
+                : Number(lastHeaderCategory?.headerOrder || 0) + 1;
+        }
         categoryObj.isActive = req.body.isActive !== 'false';
         if (req.body.showOnHome !== undefined) categoryObj.showOnHome = req.body.showOnHome === 'true';
         else if (!parentId) categoryObj.showOnHome = true;
@@ -156,6 +165,7 @@ exports.updateCategory = async (req, res) => {
             return res.status(400).json({ message: 'Choose a valid category type: page, store, or product' });
         }
 
+        const wasMainProductCategory = !category.parentId && category.type === 'product';
         const parentId = typeof req.body?.parentId === 'string' ? req.body.parentId.trim() : '';
         if (parentId) {
             if (!mongoose.Types.ObjectId.isValid(parentId)) {
@@ -207,6 +217,12 @@ exports.updateCategory = async (req, res) => {
         category.type = type || inferCategoryType(name, parentForType?.type);
         category.iconKey = String(req.body.iconKey ?? category.iconKey ?? '').trim().slice(0, 40);
         category.displayOrder = Math.max(0, Number(req.body.displayOrder ?? category.displayOrder) || 0);
+        if (req.body.headerOrder !== undefined) {
+            category.headerOrder = Math.max(0, Number(req.body.headerOrder) || 0);
+        } else if (!parentId && category.type === 'product' && !wasMainProductCategory) {
+            const lastHeaderCategory = await Category.findOne({ parentId: null, type: 'product', _id: { $ne: category._id } }).sort({ headerOrder: -1 }).select('headerOrder').lean().exec();
+            category.headerOrder = Number(lastHeaderCategory?.headerOrder || 0) + 1;
+        }
         category.isActive = req.body.isActive === undefined ? category.isActive !== false : req.body.isActive === 'true';
         if (req.body.showOnHome !== undefined) category.showOnHome = req.body.showOnHome === 'true';
         if (uploadedFile(req, 'categoryImage')) category.categoryImage = uploadedPublicPath(req, 'categoryImage');
@@ -270,6 +286,30 @@ exports.getCategories = async (req, res) => {
         return res.status(200).json({ categoryList });
     } catch (error) {
         return res.status(400).json({ error });
+    }
+};
+
+exports.updateHeaderCategoryOrder = async (req, res) => {
+    try {
+        const categoryIds = req.body?.categoryIds;
+        if (!Array.isArray(categoryIds) || !categoryIds.length || categoryIds.some((id) => !mongoose.Types.ObjectId.isValid(id))) {
+            return res.status(400).json({ message: 'Provide the ordered main product category IDs.' });
+        }
+        const uniqueIds = [...new Set(categoryIds.map(String))];
+        if (uniqueIds.length !== categoryIds.length) {
+            return res.status(400).json({ message: 'A category can only appear once in the order.' });
+        }
+        const mainProductCategories = await Category.find({ parentId: null, type: 'product' }).select('_id').lean().exec();
+        const expectedIds = new Set(mainProductCategories.map((category) => String(category._id)));
+        if (uniqueIds.length !== expectedIds.size || uniqueIds.some((id) => !expectedIds.has(id))) {
+            return res.status(400).json({ message: 'The order must include every main product category exactly once.' });
+        }
+        await Category.bulkWrite(uniqueIds.map((id, index) => ({
+            updateOne: { filter: { _id: id, parentId: null, type: 'product' }, update: { $set: { headerOrder: index + 1 } } },
+        })));
+        return res.status(200).json({ message: 'Header category order saved.' });
+    } catch (error) {
+        return res.status(400).json({ message: error.message || 'Could not save the header category order.' });
     }
 };
 

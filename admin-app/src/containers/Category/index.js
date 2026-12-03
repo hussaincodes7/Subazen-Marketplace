@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Layout from "../../components/Layout";
 import { Alert, Badge, Button, Container } from "react-bootstrap";
 import { useDispatch, useSelector } from "react-redux";
-import { getAllCategory, addCategory, updateCategory, deleteCategories } from "../../actions/category.action";
+import { getAllCategory, addCategory, updateCategory, deleteCategories, saveHeaderCategoryOrder } from "../../actions/category.action";
 import { categoryConstants, categoryTypes } from "../../actions/constants";
 import CheckboxTree from "react-checkbox-tree";
 import { IoIosCheckbox, IoIosCheckboxOutline, IoIosArrowForward, IoIosArrowDown } from "react-icons/io";
@@ -11,6 +11,7 @@ import { FaFolder, FaFolderOpen, FaRegFolder } from "react-icons/fa";
 import AddCategoryModal from "./modals/AddCategoryModal";
 import EditCategoriesModal from "./modals/EditCategoriesModal";
 import DeleteCategoriesModal from "./modals/DeleteCategoriesModal";
+import HeaderCategoryOrderModal from "./modals/HeaderCategoryOrderModal";
 import "react-checkbox-tree/lib/react-checkbox-tree.css";
 import "./style.css";
 
@@ -107,6 +108,10 @@ const Category = () => {
   const [checkedRows, setCheckedRows] = useState([]);
   const [deleteRows, setDeleteRows] = useState([]);
   const [deleteConfirmed, setDeleteConfirmed] = useState(false);
+  const [orderShow, setOrderShow] = useState(false);
+  const [orderRows, setOrderRows] = useState([]);
+  const [orderSaving, setOrderSaving] = useState(false);
+  const [orderError, setOrderError] = useState("");
   const treeInitialized = useRef(false);
 
   const treeNodes = useMemo(() => createCategoryTree(categories), [categories]);
@@ -305,6 +310,39 @@ const Category = () => {
     }));
   };
 
+  const handleOrderShow = () => {
+    const mainProductCategories = categories.filter((item) => !item.parentId && item.type === categoryTypes.PRODUCT)
+      .sort((a, b) => Number(a.headerOrder || 0) - Number(b.headerOrder || 0) || Number(a.displayOrder || 0) - Number(b.displayOrder || 0) || a.name.localeCompare(b.name));
+    setOrderRows(mainProductCategories.map((item) => ({ _id: item._id, name: item.name })));
+    setOrderError("");
+    setOrderShow(true);
+  };
+
+  const moveHeaderCategory = (index, direction) => {
+    setOrderRows((rows) => {
+      const target = index + direction;
+      if (target < 0 || target >= rows.length) return rows;
+      const next = [...rows];
+      [next[index], next[target]] = [next[target], next[index]];
+      return next;
+    });
+  };
+
+  const handleOrderSubmit = async (event) => {
+    event?.preventDefault();
+    setOrderSaving(true);
+    setOrderError("");
+    const result = await dispatch(saveHeaderCategoryOrder(orderRows.map((item) => item._id)));
+    if (!result?.ok) {
+      setOrderError(result?.error || "Could not save the header order.");
+      setOrderSaving(false);
+      return;
+    }
+    await dispatch(getAllCategory());
+    setOrderShow(false);
+    setOrderSaving(false);
+  };
+
   return (
     <Layout sidebar>
       <Container fluid className="category-page">
@@ -342,6 +380,9 @@ const Category = () => {
               <span>{checked.length ? `${checked.length} selected for editing` : "Choose one or more categories to manage"}</span>
             </div>
             <div className="category-toolbar-buttons">
+              <Button variant="outline-primary" onClick={handleOrderShow} disabled={category.loading || !categories.some((item) => !item.parentId && item.type === categoryTypes.PRODUCT)}>
+                Order header categories
+              </Button>
               <Button variant="primary" onClick={handleShow} disabled={category.loading}>
                 <FaPlus className="me-2" aria-hidden="true" />Add category
               </Button>
@@ -471,6 +512,16 @@ const Category = () => {
         remainingChildren={remainingChildren}
         confirmed={deleteConfirmed}
         setConfirmed={setDeleteConfirmed}
+      />
+
+      <HeaderCategoryOrderModal
+        show={orderShow}
+        handleClose={() => { if (!orderSaving) setOrderShow(false); }}
+        onSubmit={handleOrderSubmit}
+        loading={orderSaving}
+        error={orderError}
+        rows={orderRows}
+        onMove={moveHeaderCategory}
       />
     </Layout>
   );

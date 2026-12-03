@@ -1,5 +1,5 @@
 const express = require('express');
-const { addCategory, updateCategory, deleteCategories, getCategories } = require('../controller/category');
+const { addCategory, updateCategory, deleteCategories, getCategories, updateHeaderCategoryOrder } = require('../controller/category');
 const requireSignin = require('../middleware/auth');
 const adminMiddleware = requireSignin.requireAdmin;
 const router = express.Router();
@@ -23,6 +23,7 @@ const handleCategoryImage = (req, res, next) => upload.fields([{ name: 'category
 });
 
 router.post('/category/create', requireSignin, adminMiddleware, handleCategoryImage, addCategory );
+router.put('/category/header-order', requireSignin, adminMiddleware, updateHeaderCategoryOrder);
 router.put('/category/:categoryId', requireSignin, adminMiddleware, handleCategoryImage, updateCategory);
 router.delete('/category', requireSignin, adminMiddleware, deleteCategories);
 router.get('/category/getCategory', getCategories);

@@ -24,6 +24,7 @@ const categorySchema = new mongoose.Schema({
     iconKey: { type: String, trim: true, default: "" },
     showOnHome: { type: Boolean },
     displayOrder: { type: Number, default: 0 },
+    headerOrder: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true, index: true },
 
     parentId: {

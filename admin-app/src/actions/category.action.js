@@ -74,6 +74,15 @@ export const updateCategory = (categoryId, form) => {
     }
 }
 
+export const saveHeaderCategoryOrder = (categoryIds) => async () => {
+    try {
+        await axios.put('/category/header-order', { categoryIds });
+        return { ok: true };
+    } catch (error) {
+        return { ok: false, error: getApiErrorMessage(error, 'Could not save the header category order.') };
+    }
+};
+
 export const deleteCategories = (categoryIds) => {
     return async dispatch => {
         dispatch({ type: categoryConstants.DELETE_CATEGORIES_REQUEST });
