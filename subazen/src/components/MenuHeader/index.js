@@ -3,7 +3,7 @@ import './style.css';
 import { useSelector, useDispatch } from 'react-redux';
 import { getAllCategory } from '../../actions';
 import { Link } from 'react-router-dom';
-import { getCategoryIcon } from '../../utils/categoryIcons';
+import { getCategoryIcon, loadCategoryIcons } from '../../utils/categoryIcons';
 
 /**
 * @author
@@ -12,6 +12,7 @@ import { getCategoryIcon } from '../../utils/categoryIcons';
 
 const MenuHeader = (props) => {
   const [scrolled, setScrolled] = useState(false);
+  const [customCategoryIcons, setCustomCategoryIcons] = useState({});
 
   const category = useSelector(state => state.category);
   const dispatch = useDispatch();
@@ -19,6 +20,15 @@ const MenuHeader = (props) => {
   useEffect(() => {
     dispatch(getAllCategory());
   }, []);
+
+  useEffect(() => {
+    const flattenCategories = (items = []) => items.flatMap((item) => [item, ...flattenCategories(item.children || [])]);
+    let current = true;
+    loadCategoryIcons(flattenCategories(category.categories)).then((icons) => {
+      if (current) setCustomCategoryIcons(icons);
+    }).catch(() => {});
+    return () => { current = false; };
+  }, [category.categories]);
 
   useEffect(() => {
     const updateScrollState = () => setScrolled(window.scrollY > 24);
@@ -30,7 +40,7 @@ const MenuHeader = (props) => {
 
   const renderCategories = (categories, parentSlugs = [], depth = 0) => categories.filter((item) => item.isActive !== false).map((item) => {
     const path = [...parentSlugs, item.slug].filter(Boolean);
-    const Icon = getCategoryIcon(item);
+    const Icon = getCategoryIcon(item, customCategoryIcons);
     return <li className={`menu-category-depth-${depth}`} key={item._id || item.slug}>
       <Link className={depth === 0 ? "menu-category-main-link" : "menu-category-link"} to={`/collections/${path.join("/")}`}>
         {depth === 0 && <span className="menu-category-icon-clip"><Icon className="menu-category-icon" aria-hidden="true" /></span>}
