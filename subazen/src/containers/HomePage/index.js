@@ -32,7 +32,7 @@ export default function HomePage() {
   const [error, setError] = useState("");
   const [recommendedProducts, setRecommendedProducts] = useState([]);
   const [randomProducts, setRandomProducts] = useState([]);
-  const [randomLoading, setRandomLoading] = useState(false);
+  const [randomLoading, setRandomLoading] = useState(true);
   const [randomHasMore, setRandomHasMore] = useState(false);
   const [randomSectionRef, setRandomSectionRef] = useState(null);
   usePageMeta({
@@ -68,7 +68,8 @@ export default function HomePage() {
       .catch(() => { if (current) setSections([]); });
     axios.get("/products/discover", { params: { limit: 12 } })
       .then((response) => { if (current) { setRandomProducts(response.data?.products || []); setRandomHasMore(response.data?.hasMore === true); } })
-      .catch(() => { if (current) setRandomHasMore(false); });
+      .catch(() => { if (current) setRandomHasMore(false); })
+      .finally(() => { if (current) setRandomLoading(false); });
     axios.get("/price-collections", { params: { homepage: true } }).then(async (response) => {
       const collections = response.data?.collections || [];
       if (!current) return;
@@ -153,7 +154,7 @@ export default function HomePage() {
         }
         return null;
       })}
-      <section className="home-products home-random-products" ref={setRandomSectionRef}><div className="home-section-heading"><div><span className="home-eyebrow">MORE TO EXPLORE</span><h2>Discover more products</h2></div></div><div className="home-product-grid">{discoverProducts.map((product) => <ProductCard key={product._id} product={product} />)}</div>{randomLoading && <p role="status" className="home-random-loading">Loading more products…</p>}{!randomLoading && randomProducts.length === 0 && <p className="home-random-loading">Products will appear here as they become available.</p>}</section>
+      <section className="home-products home-random-products" ref={setRandomSectionRef}><div className="home-section-heading"><div><span className="home-eyebrow">MORE TO EXPLORE</span><h2>Discover more products</h2></div></div><div className="home-product-grid">{discoverProducts.map((product) => <ProductCard key={product._id} product={product} />)}</div>{randomLoading && randomProducts.length === 0 && <p role="status" className="home-random-loading">Loading products…</p>}{!randomLoading && randomProducts.length === 0 && <p className="home-random-loading">No products are available right now.</p>}</section>
       {priceCollections.map((collection) => <section className="home-products home-price-collection" key={collection._id}><div className="home-section-heading"><div><span className="home-eyebrow">SHOP BY PRICE</span><h2>{collection.title}</h2></div><Link to={`/deals/${collection.slug}`} className="home-price-view-all">View all <span aria-hidden="true">→</span></Link></div><div className="home-product-grid">{(priceCollectionProducts[collection._id] || []).map((product) => <ProductCard key={product._id} product={product} />)}</div></section>)}
       {!sections.length && <section id="products" className="home-products">
         <div className="home-section-heading"><div><span className="home-eyebrow">SHOP THE CATALOG</span><h2>Available products</h2></div><span>{products.length} shown</span></div>
