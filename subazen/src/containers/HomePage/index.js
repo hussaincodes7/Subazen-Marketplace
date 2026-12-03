@@ -5,7 +5,7 @@ import axios from "../../helpers/axios";
 import { generatePublicUrl } from "../../urlConfig";
 import usePageMeta from "../../hooks/usePageMeta";
 import { Link } from "react-router-dom";
-import { getCategoryIcon } from "../../utils/categoryIcons";
+import { getCategoryIcon, loadCategoryIcons } from "../../utils/categoryIcons";
 import "./style.css";
 
 const uniqueProducts = (items) => [...new Map(items.filter((item) => item?._id && item.slug).map((item) => [String(item._id), item])).values()];
@@ -25,6 +25,7 @@ function BannerContents({ banner }) {
 export default function HomePage() {
   const [products, setProducts] = useState([]);
   const [sections, setSections] = useState([]);
+  const [customCategoryIcons, setCustomCategoryIcons] = useState({});
   const [priceCollections, setPriceCollections] = useState([]);
   const [priceCollectionProducts, setPriceCollectionProducts] = useState({});
   const [activeBanner, setActiveBanner] = useState(0);
@@ -53,6 +54,8 @@ export default function HomePage() {
       .then((response) => { if (current) {
         const homepageSections = response.data?.sections || [];
         setSections(homepageSections);
+        const homepageCategories = homepageSections.flatMap((section) => section.categoryIds || []);
+        loadCategoryIcons(homepageCategories).then((icons) => { if (current) setCustomCategoryIcons(icons); }).catch(() => {});
         const recentIntent = window.localStorage.getItem("subazen-search-intent") || "";
         const recommendationSection = homepageSections.find((section) => section.type === "recommended" || (section.type === "products" && /recommended/i.test(section.title || "")));
         const fallbackIds = (recommendationSection?.productIds || []).map((item) => String(item?._id || item));
@@ -139,7 +142,7 @@ export default function HomePage() {
             </Link>; })}
           </div>{(section.spotlightCards || []).length > 1 && <button className="home-spotlight-next" type="button" aria-label="More spotlight cards" onClick={(event) => scrollCards(event)}>›</button>}</div>
         </section>;
-        if (section.type === "categories") return <section className="home-products" key={section._id || sectionIndex}><div className="home-section-heading"><div><span className="home-eyebrow">EXPLORE</span><h2>{section.title || "Categories"}</h2></div></div><div className="home-category-grid">{(section.categoryIds || []).map((category) => { const CategoryIcon = getCategoryIcon(category); const isSubcategory = (category.path || []).length > 1; return <a key={category._id} href={`/collections/${(category.path || [{ slug: category.slug }]).map((item) => item.slug).join("/")}`}>{isSubcategory && category.categoryImage ? <img src={generatePublicUrl(category.categoryImage)} alt="" loading="lazy" /> : <span className="home-category-icon"><CategoryIcon aria-hidden="true" /></span>}<strong>{category.name}</strong></a>; })}</div></section>;
+        if (section.type === "categories") return <section className="home-products" key={section._id || sectionIndex}><div className="home-section-heading"><div><span className="home-eyebrow">EXPLORE</span><h2>{section.title || "Categories"}</h2></div></div><div className="home-category-grid">{(section.categoryIds || []).map((category) => { const CategoryIcon = getCategoryIcon(category, customCategoryIcons); const isSubcategory = (category.path || []).length > 1; return <a key={category._id} href={`/collections/${(category.path || [{ slug: category.slug }]).map((item) => item.slug).join("/")}`}>{isSubcategory && category.categoryImage ? <img src={generatePublicUrl(category.categoryImage)} alt="" loading="lazy" /> : <span className="home-category-icon"><CategoryIcon aria-hidden="true" /></span>}<strong>{category.name}</strong></a>; })}</div></section>;
         if (section.type === "recommended" || (section.type === "products" && /recommended/i.test(section.title || ""))) {
           const configured = section.productIds || [];
           const curated = configured.filter((item) => typeof item === "object" && item.slug);

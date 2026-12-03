@@ -1,22 +1,24 @@
-import React, { useEffect, useState } from "react";
+import React, { lazy, Suspense, useEffect, useState } from "react";
 import "./App.css";
 import { BrowserRouter as Router, Route, Switch, useLocation } from "react-router-dom";
 import HomePage from "./containers/HomePage";
-import ProductListPage from "./containers/ProductListPage";
 import { useDispatch, useSelector } from "react-redux";
 import { isUserLoggedIn, updateCart, signout, getTokenExpiration } from "./actions";
-import ProductDetailsPage from "./containers/ProductDetailsPage";
-import CartPage from "./containers/CartPage";
-import CheckoutPage from "./containers/CheckoutPage";
-import OrderPage from "./containers/OrderPage";
-import OrderDetailsPage from "./containers/OrderDetailsPage";
-import SearchPage from "./containers/SearchPage";
-import PolicyPage from "./containers/PolicyPage";
-import ResetPassword from "./containers/ResetPassword";
-import CategoryBrowsePage from "./containers/CategoryBrowsePage";
-import ContactPage from "./containers/ContactPage";
 import axios from "./helpers/axios";
 import WhatsAppSupport from "./components/WhatsAppSupport";
+
+// Keep the landing page in the first bundle; load less common flows only when visited.
+const ProductListPage = lazy(() => import("./containers/ProductListPage"));
+const ProductDetailsPage = lazy(() => import("./containers/ProductDetailsPage"));
+const CartPage = lazy(() => import("./containers/CartPage"));
+const CheckoutPage = lazy(() => import("./containers/CheckoutPage"));
+const OrderPage = lazy(() => import("./containers/OrderPage"));
+const OrderDetailsPage = lazy(() => import("./containers/OrderDetailsPage"));
+const SearchPage = lazy(() => import("./containers/SearchPage"));
+const PolicyPage = lazy(() => import("./containers/PolicyPage"));
+const ResetPassword = lazy(() => import("./containers/ResetPassword"));
+const CategoryBrowsePage = lazy(() => import("./containers/CategoryBrowsePage"));
+const ContactPage = lazy(() => import("./containers/ContactPage"));
 
 const routeMatchesTrackingPage = (page, pathname) => {
   const path = pathname.replace(/\/+$/, "") || "/";
@@ -109,7 +111,7 @@ function App() {
   return (
     <div className="App">
       <Router>
-        <Switch>
+        <Suspense fallback={<div className="route-loading" role="status">Loading page…</div>}><Switch>
           <Route path="/" exact component={HomePage} />
           <Route path="/cart" component={CartPage} />
           <Route path="/checkout" component={CheckoutPage} />
@@ -127,7 +129,7 @@ function App() {
             component={ProductDetailsPage}
           />
           <Route path="/:slug" component={ProductListPage} />
-        </Switch>
+        </Switch></Suspense>
         <TrackingScripts />
         <WhatsAppSupport />
       </Router>

@@ -1,11 +1,9 @@
-import * as Fa from "react-icons/fa";
-import * as Md from "react-icons/md";
-import * as Bs from "react-icons/bs";
-import * as Io from "react-icons/io5";
-import * as Tb from "react-icons/tb";
-import * as Lu from "react-icons/lu";
-
-export const categoryIconRegistry = { ...Fa, ...Md, ...Bs, ...Io, ...Tb, ...Lu };
+import {
+  FaBolt, FaHome, FaTshirt, FaMobileAlt, FaCouch, FaPrint, FaBook, FaDumbbell,
+  FaSpa, FaSnowflake, FaCamera, FaLaptop, FaGamepad, FaPuzzlePiece,
+  FaShoppingBasket, FaUtensils, FaCar, FaHeartbeat, FaLightbulb, FaWrench,
+  FaShoppingBag,
+} from "react-icons/fa";
 
 export const categoryIconDefaults = {
   electronics: "FaBolt", appliances: "FaHome", fashion: "FaTshirt", men: "FaTshirt", women: "FaTshirt",
@@ -16,7 +14,35 @@ export const categoryIconDefaults = {
   "auto accessories": "FaCar", health: "FaHeartbeat", kitchen: "FaUtensils", lighting: "FaLightbulb", tools: "FaWrench",
 };
 
-export const getCategoryIcon = (category = {}) => {
+const builtInIcons = {
+  FaBolt, FaHome, FaTshirt, FaMobileAlt, FaCouch, FaPrint, FaBook, FaDumbbell,
+  FaSpa, FaSnowflake, FaCamera, FaLaptop, FaGamepad, FaPuzzlePiece,
+  FaShoppingBasket, FaUtensils, FaCar, FaHeartbeat, FaLightbulb, FaWrench, FaShoppingBag,
+};
+
+const iconPackLoaders = {
+  Fa: () => import("react-icons/fa"),
+  Md: () => import("react-icons/md"),
+  Bs: () => import("react-icons/bs"),
+  Io: () => import("react-icons/io5"),
+  Tb: () => import("react-icons/tb"),
+  Lu: () => import("react-icons/lu"),
+};
+
+export const loadCategoryIcons = async (categories = []) => {
+  const customKeys = [...new Set(categories.map((category) => String(category?.iconKey || "")).filter((key) => key && !builtInIcons[key]))];
+  const packNames = [...new Set(customKeys.map((key) => key.match(/^(Fa|Md|Bs|Io|Tb|Lu)/)?.[0]).filter(Boolean))];
+  const packs = await Promise.all(packNames.map(async (name) => [name, await iconPackLoaders[name]() ]));
+  const customIcons = {};
+  customKeys.forEach((key) => {
+    const prefix = key.match(/^(Fa|Md|Bs|Io|Tb|Lu)/)?.[0];
+    const icon = packs.find(([name]) => name === prefix)?.[1]?.[key];
+    if (icon) customIcons[key] = icon;
+  });
+  return customIcons;
+};
+
+export const getCategoryIcon = (category = {}, customIcons = {}) => {
   const key = category.iconKey || categoryIconDefaults[String(category.name || "").trim().toLowerCase()] || "FaShoppingBag";
-  return categoryIconRegistry[key] || categoryIconRegistry.FaShoppingBag;
+  return customIcons[key] || builtInIcons[key] || FaShoppingBag;
 };
