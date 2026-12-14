@@ -20,7 +20,7 @@ exports.getHomepage = async (_req, res) => {
 exports.getPublishedHomepage = async (_req, res) => {
   try {
     const layout = await Homepage.findOne({ key: "storefront", published: true })
-      .populate("sections.productIds", "_id name slug price quantity offer discountEnabled dealEnabled dealLabel sizes colors productPictures featuredImageIndex category")
+      .populate("sections.productIds", "_id name slug price priceRangeEnabled priceRangeMin priceRangeMax quantity offer discountEnabled dealEnabled dealLabel sizes colors productPictures featuredImageIndex category")
       .populate("sections.spotlightCards.productId", "_id name slug price quantity offer discountEnabled productPictures featuredImageIndex")
       .populate("sections.categoryIds", "_id name slug categoryImage type iconKey")
       .lean()
