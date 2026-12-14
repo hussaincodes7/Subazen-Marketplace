@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-const SITE_ORIGIN = "https://subazen.com";
+const SITE_ORIGIN = "https://www.subazen.com";
 const makeProductionUrl = (value) => {
   if (!value) return value;
   const raw = String(value);
@@ -40,7 +40,7 @@ export default function usePageMeta({ title, description, canonical, schema, ima
     let data = document.getElementById("page-jsonld");
     if (!data) { data = document.createElement("script"); data.id = "page-jsonld"; data.type = "application/ld+json"; document.head.appendChild(data); }
     const organization = { "@context": "https://schema.org", "@type": "Organization", name: "Subazen", description: "Subazen is an online marketplace serving customers across Pakistan.", url: SITE_ORIGIN };
-    const website = { "@context": "https://schema.org", "@type": "WebSite", name: "Subazen", description: "Shop products across categories from the Subazen online marketplace in Pakistan.", url: SITE_ORIGIN, potentialAction: { "@type": "SearchAction", target: `${SITE_ORIGIN}/search?q={search_term_string}`, "query-input": "required name=search_term_string" } };
+    const website = { "@context": "https://schema.org", "@type": "WebSite", name: "Subazen", description: "Shop products across categories from the Subazen online marketplace in Pakistan.", url: SITE_ORIGIN };
     const webpage = { "@context": "https://schema.org", "@type": "WebPage", name: title, description, url: makeProductionUrl(canonical) };
     data.textContent = JSON.stringify(makeSchemaProductionSafe([organization, website, webpage, ...(Array.isArray(schema) ? schema : schema ? [schema] : [])]));
     return () => {};

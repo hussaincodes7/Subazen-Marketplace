@@ -26,10 +26,19 @@ export default function CategoryBrowsePage() {
     setLoading(true); setError("");
     try {
       const response = await axios.get("/browse", { params: { path: segments.join("/"), page, limit: 24, sort, stock, brand: params.get("brand") || "", ...(minPrice !== "" ? { minPrice } : {}), ...(maxPrice !== "" ? { maxPrice } : {}) } });
-      setData(response.data || { products: [], childCategories: [], brands: [], categoryPath: [] });
+      const nextData = response.data || { products: [], childCategories: [], brands: [], categoryPath: [] };
+      setData(nextData);
+      const canonicalSegments = [
+        ...(nextData.categoryPath || []).map((category) => category.slug).filter(Boolean),
+        ...(nextData.brand?.slug ? [nextData.brand.slug] : []),
+      ];
+      if (canonicalSegments.length) {
+        const canonicalPath = `/collections/${canonicalSegments.join("/")}`;
+        if (canonicalPath.toLowerCase() !== location.pathname.toLowerCase()) history.replace({ pathname: canonicalPath, search: location.search });
+      }
     } catch (requestError) { setError(requestError.response?.data?.message || "Could not load this category. Please try again."); }
     finally { setLoading(false); }
-  }, [segments, page, sort, stock, minPrice, maxPrice, params]);
+  }, [segments, page, sort, stock, minPrice, maxPrice, params, history, location.pathname, location.search]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setMinPrice(params.get("minPrice") || ""); setMaxPrice(params.get("maxPrice") || ""); setSort(params.get("sort") || "relevance"); setStock(params.get("stock") || ""); }, [params]);
 
@@ -49,7 +58,10 @@ export default function CategoryBrowsePage() {
       ...(data.products?.length ? [{ "@context": "https://schema.org", "@type": "ItemList", itemListElement: data.products.map((product, index) => ({ "@type": "ListItem", position: index + 1, url: `${window.location.origin}/products/${product.slug}`, name: product.name })) }] : []),
     ];
   }, [data.category, data.categoryPath, data.brand, data.products, location.pathname, title]);
-  usePageMeta({ title: `${title} | Subazen Pakistan`, description: `Shop ${title} in Pakistan. Compare available products, brands and prices, with Cash on Delivery across Pakistan.`, canonical: `${window.location.origin}${location.pathname}`, schema: categorySchema, image: data.category?.coverImage || data.category?.categoryImage ? generatePublicUrl(data.category.coverImage || data.category.categoryImage) : undefined });
+  const canonicalCategoryPath = (data.categoryPath || []).map((category) => category.slug).filter(Boolean);
+  if (data.brand?.slug) canonicalCategoryPath.push(data.brand.slug);
+  const canonicalPath = canonicalCategoryPath.length ? `/collections/${canonicalCategoryPath.join("/")}` : location.pathname;
+  usePageMeta({ title: `${title} | Subazen Pakistan`, description: `Shop ${title} in Pakistan. Compare available products, brands and prices, with Cash on Delivery across Pakistan.`, canonical: `${window.location.origin}${canonicalPath}`, schema: categorySchema, image: data.category?.coverImage || data.category?.categoryImage ? generatePublicUrl(data.category.coverImage || data.category.categoryImage) : undefined });
   const updateRoute = (updates = {}) => {
     const next = new URLSearchParams(location.search);
     Object.entries(updates).forEach(([key, value]) => value === "" || value == null ? next.delete(key) : next.set(key, String(value)));

@@ -16,8 +16,8 @@ exports.browse = async (req, res) => {
       const categoryProjection = "_id name slug parentId type categoryImage coverImage iconKey showOnHome displayOrder";
       // Normal generated URLs are lowercase, so keep the indexed equality lookup
       // on the hot path. Preserve a case-insensitive fallback for legacy slugs.
-      const category = await Category.findOne({ slug: segment, parentId, isActive: { $ne: false } }).select(categoryProjection).lean().exec()
-        || await Category.findOne({ slug: { $regex: `^${escapedSegment}$`, $options: "i" }, parentId, isActive: { $ne: false } }).select(categoryProjection).lean().exec();
+      const category = await Category.findOne({ $or: [{ slug: segment }, { previousSlugs: segment }], parentId, isActive: { $ne: false } }).select(categoryProjection).lean().exec()
+        || await Category.findOne({ $or: [{ slug: { $regex: `^${escapedSegment}$`, $options: "i" } }, { previousSlugs: { $regex: `^${escapedSegment}$`, $options: "i" } }], parentId, isActive: { $ne: false } }).select(categoryProjection).lean().exec();
       if (!category) { unmatched = segment; break; }
       categories.push(category); parentId = String(category._id);
     }
